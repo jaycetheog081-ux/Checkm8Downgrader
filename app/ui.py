@@ -746,6 +746,10 @@ class App(tk.Tk):
             if result.driver_info and "not detected" not in result.driver_info:
                 hint += "\n" + result.driver_info
             self.device_hint.configure(text=hint, fg=MUTED)
+            self._append_log("USB scan: " + " ".join(hint.splitlines()), "warn")
+            if result.driver_info:
+                driver_tag = "error" if ("not libusb" in result.driver_info.lower() or "incompatible" in result.driver_info.lower()) else "info"
+                self._append_log("USB: " + result.driver_info, driver_tag)
             self._set_step(0, "pending")
             self.signing_state = "idle"
             self.signing_model = None
@@ -1575,7 +1579,10 @@ class App(tk.Tk):
             "(implemented in this app with futurerestore).\n\n"
             "What is NOT possible right now:\n"
             "• A8–A11 older OTA downgrades without blobs — Apple no longer signs an older OTA for those devices.\n"
-            "• A7–A10 blobless tethered downgrades — no supported universal boot chain is bundled here.\n\n"
+            "• A7–A10 blobless tethered downgrades — no supported universal boot chain is bundled here.\n"
+            "• A7 iOS 13 via hardbird — hardbird_attack is a PongoOS TZ/SEP read-write proof of concept, not an "
+            "end-to-end iOS 13 port. Research notes and the MIT-licensed module source are in "
+            "docs/A7_IOS13_HARDBIRD.md in the repository; nothing is faked or wired into the restore flow.\n\n"
             "For research on tethered booting, see the checkm8 / pongoOS ecosystem and Legacy-iOS-Kit's device-specific "
             "guides. Do not expect arbitrary iOS versions on every A7–A10 device."
         )

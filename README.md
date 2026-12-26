@@ -41,9 +41,11 @@ Important requirements for this mode:
 
 Supported SHSH2 models: iPhone 5s, iPad Air, iPad mini 2/3, iPhone 6/6 Plus, iPad mini 4, iPad Air 2, iPod touch 6, iPhone 6s/6s Plus, iPhone SE (1st gen), iPad Pro (9.7" and 12.9" 1st gen), iPad (5th gen), iPhone 7/7 Plus, iPad (6th/7th gen), iPod touch 7, iPad Pro 12.9" 2nd gen and iPad Pro 10.5".
 
-### Tethered Downgrade
+### Tethered Downgrade and A7 iOS 13 + hardbird
 
 The app includes a **Tethered · A7–A10** screen that explains the current limitation. There is no reliable general-purpose checkm8 tethered boot chain for arbitrary A7–A10 firmware bundled here, so this release does not pretend to offer one. For A7–A10 the practical blob-based/OTA routes are above. If you are researching tethered boot, look at the pongoOS/checkm8 ecosystem and Legacy-iOS-Kit’s device-specific guides.
+
+**hardbird research (not a working iOS 13 port):** `research/hardbird_attack/` contains the MIT-licensed `cxdxn1/hardbird_attack` A7 PongoOS module and `docs/A7_IOS13_HARDBIRD.md` explains what it does and why it is not wired into the app. In short: hardbird gives TZ/SEP read-write inside PongoOS after checkm8; it is a primitive, not an iOS 13 installer/boot chain. No functional A7 iOS 13 port is claimed or included.
 
 ---
 
@@ -67,7 +69,7 @@ Open **Setup Guide** in the app for the illustrated checklist. In short:
 
 Troubleshooting:
 
-- **No device / wrong driver:** repeat the Zadig step. Try `libusbK`, a USB 2.0 port and another cable. Close iTunes and other phone tools.
+- **No device / wrong driver:** the Activity Log now includes a Windows PnP check next to the libusb result. `Windows PnP sees ... DFU 05AC:1227` with no libusb device means the driver is still Apple's driver — repeat the Zadig step. `Recovery` or `Normal` means the device is not in DFU mode. If PnP sees no Apple USB device, try another cable/port (prefer USB 2.0, no hub or VM). Close iTunes and other phone tools.
 - **checkm8 fails:** unplug, re-enter DFU, retry. The app retries 8 times per run.
 - **ApNonce / iBEC step fails:** install Apple Mobile Device Support (iTunes/Apple Devices), reconnect and retry.
 - **Signing check fails:** Apple has stopped signing the 10.3.3 OTA (or ipsw.me is unreachable). OTA downgrade cannot bypass signing; use SHSH2 restore if you have blobs.

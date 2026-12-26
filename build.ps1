@@ -32,5 +32,7 @@ Copy-Item "README.md" $stage
 Copy-Item "THIRD_PARTY_NOTICES.md" $stage
 Copy-Item "LICENSE" $stage
 Copy-Item "licenses" $stage -Recurse
+Copy-Item "docs" $stage -Recurse
+Copy-Item "research" $stage -Recurse
 Compress-Archive -Path "$stage\*" -DestinationPath "release\Checkm8Downgrader-windows-x64.zip" -Force
 Write-Host "==> Done: release\Checkm8Downgrader-windows-x64.zip"

@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import re
+import subprocess
+import time
 from dataclasses import dataclass
 
 from . import paths
+
+_PNP_CACHE = {"time": 0.0, "text": ""}
 
 APPLE_VID = 0x05AC
 DFU_PID = 0x1227
@@ -227,6 +231,69 @@ def _driver_diagnostic() -> str:
         return ""
 
 
+def windows_pnp_apple_summary(force: bool = False) -> str:
+    """Ask Windows PnP what Apple USB devices are present.
+
+    libusb only sees devices bound to WinUSB/libusbK.  This independent check
+    tells the user whether Windows sees a DFU device with the wrong driver, a
+    device in Recovery/Normal mode, or no Apple USB device at all.
+    """
+    if not paths.is_windows():
+        return ""
+    now = time.monotonic()
+    if not force and (now - _PNP_CACHE["time"]) < 4.0:
+        return _PNP_CACHE["text"]
+    ps = (
+        "Get-PnpDevice -PresentOnly | Where-Object { $_.InstanceId -match 'VID_05AC' } | "
+        "ForEach-Object { \"{0}|{1}|{2}\" -f $_.FriendlyName,$_.Status,$_.InstanceId }"
+    )
+    text = ""
+    try:
+        completed = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=12,
+            creationflags=paths.creation_no_window_flag(),
+        )
+        entries = []
+        for line in (completed.stdout or "").splitlines():
+            line = line.strip()
+            if not line or "|" not in line:
+                continue
+            parts = line.split("|")
+            if len(parts) < 3:
+                continue
+            friendly, status, instance = parts[0].strip(), parts[1].strip(), parts[2].strip()
+            pid_match = re.search(r"PID_([0-9A-Fa-f]{4})", instance)
+            pid = pid_match.group(1).upper() if pid_match else ""
+            if pid == "1227":
+                mode = "DFU 05AC:1227"
+            elif pid in ("1280", "1281", "1282", "1283"):
+                mode = f"Recovery 05AC:{pid}"
+            elif pid in ("12A8", "12AB"):
+                mode = f"Normal 05AC:{pid}"
+            else:
+                mode = f"05AC:{pid}" if pid else "Apple USB"
+            entries.append(f"{friendly} [{mode}, {status}]")
+        if entries:
+            # De-duplicate while preserving order.
+            seen = set()
+            unique = [e for e in entries if not (e in seen or seen.add(e))]
+            text = "Windows PnP sees: " + "; ".join(unique[:4])
+        else:
+            text = "Windows PnP sees no Apple USB device (VID 05AC)."
+    except Exception as exc:
+        text = f"Windows PnP check unavailable: {exc}"
+    _PNP_CACHE["time"] = now
+    _PNP_CACHE["text"] = text
+    return text
+
+
 def _libusb_backend():
     import usb.backend.libusb1
 
@@ -267,12 +334,23 @@ def detect_dfu() -> DetectionResult:
         return DetectionResult(None, None, hint=f"USB enumeration failed: {exc}", driver_info=_driver_diagnostic())
 
     if not devices:
-        return DetectionResult(
-            None,
-            None,
-            hint="No Apple device in DFU mode found (05AC:1227).",
-            driver_info=_driver_diagnostic(),
-        )
+        driver_info = _driver_diagnostic()
+        pnp = windows_pnp_apple_summary()
+        hint = "No libusb-accessible Apple DFU device found (05AC:1227)."
+        if pnp:
+            hint += " " + pnp
+            if "DFU 05AC:1227" in pnp:
+                hint += (
+                    " Windows sees DFU mode, so the driver is likely still Apple's driver. Replace the DFU driver "
+                    "with WinUSB or libusbK using Zadig."
+                )
+            elif "Recovery 05AC:" in pnp:
+                hint += " The device is in Recovery mode, not DFU mode. Put it into DFU mode."
+            elif "Normal 05AC:" in pnp:
+                hint += " The device is booted normally, not in DFU mode. Put it into DFU mode."
+            else:
+                hint += " Check the USB cable and port, then put the device into DFU mode."
+        return DetectionResult(None, None, hint=hint, driver_info=driver_info)
 
     errors = []
     for dev in devices:
@@ -291,12 +369,14 @@ def detect_dfu() -> DetectionResult:
             return DetectionResult(info, identify(info), driver_info=_driver_diagnostic())
 
     detail = errors[0] if errors else "the device serial could not be read"
+    pnp = windows_pnp_apple_summary()
     return DetectionResult(
         None,
         None,
         hint=(
             "An Apple DFU device was found, but Windows did not let libusb read it. "
             f"({detail}) Replace its driver with WinUSB or libusbK using Zadig."
+            + (f" {pnp}" if pnp else "")
         ),
         driver_info=_driver_diagnostic(),
     )

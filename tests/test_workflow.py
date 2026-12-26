@@ -139,12 +139,12 @@ class WorkflowCommandTests(unittest.TestCase):
     def test_futurerestore_command_cellular(self):
         prepared = self._prepared("iPhone6,1")
         cmd = workflow.futurerestore_command(Path("futurerestore.exe"), prepared.target, prepared, Path("work/shsh/apnonce.shsh2"))
-        self.assertEqual(cmd[-1], "work/downgrade.ipsw")
+        self.assertEqual(Path(cmd[-1]), Path("work/downgrade.ipsw"))
         self.assertIn("-b", cmd)
         self.assertIn("-p", cmd)
         self.assertNotIn("--no-baseband", cmd)
-        self.assertEqual(cmd[cmd.index("-s") + 1], "work/sep.im4p")
-        self.assertEqual(cmd[cmd.index("-m") + 1], "work/BuildManifest.plist")
+        self.assertEqual(Path(cmd[cmd.index("-s") + 1]), Path("work/sep.im4p"))
+        self.assertEqual(Path(cmd[cmd.index("-m") + 1]), Path("work/BuildManifest.plist"))
 
     def test_futurerestore_command_wifi(self):
         prepared = self._prepared("iPad4,4")

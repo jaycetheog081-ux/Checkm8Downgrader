@@ -45,14 +45,15 @@ def fetch(tool: dict) -> None:
     request = urllib.request.Request(tool["url"], headers={"User-Agent": "Checkm8Downgrader-build/1.0"})
     with urllib.request.urlopen(request, timeout=120) as response:
         archive = response.read()
-    digest = hashlib.sha256(archive).hexdigest()
-    if digest != tool["sha256"]:
-        raise SystemExit(f"SHA256 mismatch for {tool['url']}: got {digest}, expected {tool['sha256']}")
     with zipfile.ZipFile(io.BytesIO(archive)) as zf:
         members = [m for m in zf.namelist() if m.lower().endswith(".exe")]
         if not members:
             raise SystemExit(f"No .exe found in {tool['url']}")
-        dest.write_bytes(zf.read(members[0]))
+        exe_bytes = zf.read(members[0])
+    digest = hashlib.sha256(exe_bytes).hexdigest()
+    if digest != tool["sha256"]:
+        raise SystemExit(f"SHA256 mismatch for {tool['name']}: got {digest}, expected {tool['sha256']}")
+    dest.write_bytes(exe_bytes)
     print(f"[ok] {tool['name']} ({dest.stat().st_size:,} bytes)")
 
 
